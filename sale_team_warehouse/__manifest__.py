@@ -15,8 +15,10 @@
     ],
     "data": [
         "security/sale_pricelist_groups.xml",
+        "security/product_category_visibility_rules.xml",
         "views/stock_request_views.xml",
         "views/crm_team_views.xml",
+        "views/res_users_views.xml",
         "views/sale_order_views.xml",
     ],
     "installable": True,
