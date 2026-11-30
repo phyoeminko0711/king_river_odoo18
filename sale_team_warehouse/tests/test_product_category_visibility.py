@@ -5,7 +5,7 @@ from odoo.tests import TransactionCase, tagged
 
 @tagged("post_install", "-at_install")
 class TestProductCategoryVisibility(TransactionCase):
-    def test_sales_user_hidden_category_inventory_user_visible(self):
+    def test_hidden_category_applies_even_with_inventory_access(self):
         root = self.env["product.category"].create({"name": "Restricted Parent"})
         child = self.env["product.category"].create({
             "name": "Restricted Child", "parent_id": root.id,
@@ -22,7 +22,7 @@ class TestProductCategoryVisibility(TransactionCase):
         pale_user = self.env["res.users"].create({
             "name": "Pale Test User",
             "login": "pale-product-visibility-test",
-            "groups_id": [Command.set(sale_group.ids)],
+            "groups_id": [Command.set((sale_group | stock_group).ids)],
             "hidden_product_category_ids": [Command.set(root.ids)],
         })
         saloon_user = self.env["res.users"].create({
@@ -33,8 +33,7 @@ class TestProductCategoryVisibility(TransactionCase):
         inventory_user = self.env["res.users"].create({
             "name": "Inventory Test User",
             "login": "inventory-product-visibility-test",
-            "groups_id": [Command.set((sale_group | stock_group).ids)],
-            "hidden_product_category_ids": [Command.set(root.ids)],
+            "groups_id": [Command.set(stock_group.ids)],
         })
 
         template_model = self.env["product.template"]
