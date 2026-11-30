@@ -39,19 +39,21 @@
                             <field name="closed_at" invisible="state != 'closed'"/>
                         </group>
                     </group>
-                    <group string="Ledger Balance" col="2">
-                        <field name="opening_balance"/>
-                        <field name="cash_in"/>
-                        <field name="owner_funding"/>
-                        <field name="cash_out"/>
-                        <field name="owner_repayment"/>
-                        <field name="expected_closing"/>
-                    </group>
-                    <group string="Counted Balance" col="2">
-                        <field name="actual_counted" readonly="state == 'closed'"/>
-                        <field name="difference"/>
-                        <field name="late_entry_difference" invisible="state != 'closed' or late_entry_difference == 0"/>
-                        <field name="note" readonly="state == 'closed'"/>
+                    <group>
+                        <group string="Ledger Balance">
+                            <field name="opening_balance"/>
+                            <field name="cash_in"/>
+                            <field name="owner_funding"/>
+                            <field name="cash_out"/>
+                            <field name="owner_repayment"/>
+                            <field name="expected_closing"/>
+                        </group>
+                        <group string="Counted Balance">
+                            <field name="actual_counted" readonly="state == 'closed'"/>
+                            <field name="difference"/>
+                            <field name="late_entry_difference" invisible="state != 'closed' or late_entry_difference == 0"/>
+                            <field name="note" readonly="state == 'closed'"/>
+                        </group>
                     </group>
                 </sheet>
             </form>
