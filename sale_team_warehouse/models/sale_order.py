@@ -63,7 +63,7 @@ class SaleOrder(models.Model):
     def _check_warehouse_sale_stock(self):
         for order in self.filtered(lambda order: order.state in ("draft", "sent")):
             hidden_categories = self.env.user.hidden_product_category_ids
-            if hidden_categories and not self.env.user.has_group("stock.group_stock_user"):
+            if hidden_categories:
                 selected_products = order.order_line.mapped("product_id")
                 hidden_products = self.env["product.product"].sudo().search([
                     ("id", "in", selected_products.ids),
