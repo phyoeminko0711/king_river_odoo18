@@ -62,6 +62,15 @@ class SaleOrder(models.Model):
 
     def _check_warehouse_sale_stock(self):
         for order in self.filtered(lambda order: order.state in ("draft", "sent")):
+            hidden_categories = self.env.user.hidden_product_category_ids
+            if hidden_categories:
+                selected_products = order.order_line.mapped("product_id")
+                hidden_products = self.env["product.product"].sudo().search([
+                    ("id", "in", selected_products.ids),
+                    ("categ_id", "child_of", hidden_categories.ids),
+                ])
+                if hidden_products:
+                    raise ValidationError(_("A selected product belongs to a category hidden from your account."))
             quantities = {}
             for line in order.order_line:
                 product = line.product_id

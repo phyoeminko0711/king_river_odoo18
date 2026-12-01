@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_daily_cash_closing_accountant,Daily Cash Closing Accountant,model_daily_cash_closing,account.group_account_user,1,1,1,1
+access_owner_loan_transaction_accountant,Owner Loan Transaction Accountant,model_daily_owner_loan_transaction,account.group_account_user,1,1,1,1

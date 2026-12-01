@@ -1,0 +1,39 @@
+<odoo>
+    <record id="action_daily_cash_closing_pdf" model="ir.actions.report">
+        <field name="name">Daily Cash/Bank Closing</field>
+        <field name="model">daily.cash.closing</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">daily_cash_closing.report_daily_cash_closing</field>
+        <field name="report_file">daily_cash_closing.report_daily_cash_closing</field>
+        <field name="binding_model_id" ref="model_daily_cash_closing"/>
+        <field name="binding_type">report</field>
+    </record>
+    <template id="report_daily_cash_closing">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="closing">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h3>Daily Cash/Bank Closing</h3>
+                        <p><strong>Date:</strong> <span t-field="closing.date"/>
+                           <strong class="ms-4">Journal:</strong> <span t-field="closing.journal_id"/></p>
+                        <table class="table table-sm">
+                            <tbody>
+                                <tr><td>Opening Balance</td><td class="text-end"><span t-field="closing.opening_balance"/></td></tr>
+                                <tr><td>Cash/Bank In</td><td class="text-end"><span t-field="closing.cash_in"/></td></tr>
+                                <tr><td>Owner Funding (included in In)</td><td class="text-end"><span t-field="closing.owner_funding"/></td></tr>
+                                <tr><td>Cash/Bank Out</td><td class="text-end"><span t-field="closing.cash_out"/></td></tr>
+                                <tr><td>Owner Repayment (included in Out)</td><td class="text-end"><span t-field="closing.owner_repayment"/></td></tr>
+                                <tr><th>Expected Closing</th><th class="text-end"><span t-field="closing.expected_closing"/></th></tr>
+                                <tr><th>Actual Counted / Bank Balance</th><th class="text-end"><span t-field="closing.actual_counted"/></th></tr>
+                                <tr><th>Difference</th><th class="text-end"><span t-field="closing.difference"/></th></tr>
+                            </tbody>
+                        </table>
+                        <p t-if="closing.note"><strong>Explanation:</strong> <span t-field="closing.note"/></p>
+                        <p t-if="closing.state == 'closed'"><strong>Closed by:</strong> <span t-field="closing.closed_by_id"/></p>
+                        <p t-if="closing.late_entry_difference"><strong>Later ledger change:</strong> <span t-field="closing.late_entry_difference"/></p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>
