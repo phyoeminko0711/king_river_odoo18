@@ -5,7 +5,7 @@
     'description': """Stock Aging Report""",
     'author': "Swati Khandelwal" ,
     'category': 'Excel Sheet',
-    'depends': ['point_of_sale', 'stock'],
+    'depends': ['stock'],
     'data': [
        'security/ir.model.access.csv', 
        'wizard/stock_wizard.xml',
