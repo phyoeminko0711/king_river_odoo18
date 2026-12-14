@@ -57,6 +57,11 @@ class TestSaleTeamWarehouse(TransactionCase):
             }
         )
 
+        plan = cls.env["account.analytic.plan"].create({"name": "Branches"})
+        for team in (cls.team_yangon, cls.team_mandalay, cls.team_without_warehouse):
+            team.analytic_account_id = cls.env["account.analytic.account"].create(
+                {"name": team.name, "plan_id": plan.id})
+
     def _order_vals(self, team=None, warehouse=None):
         vals = {
             "partner_id": self.partner.id,
@@ -81,21 +86,24 @@ class TestSaleTeamWarehouse(TransactionCase):
         order = self.env["sale.order"].create(self._order_vals(team=self.team_yangon))
         self.assertEqual(order.warehouse_id, self.warehouse_yangon)
 
-    def test_explicit_warehouse_is_preserved(self):
+    def test_team_warehouse_overrides_explicit_warehouse(self):
         order = self.env["sale.order"].create(
             self._order_vals(team=self.team_yangon, warehouse=self.warehouse_mandalay)
         )
-        self.assertEqual(order.warehouse_id, self.warehouse_mandalay)
+        self.assertEqual(order.warehouse_id, self.warehouse_yangon)
 
     def test_change_team_updates_warehouse(self):
         order = self.env["sale.order"].create(self._order_vals(team=self.team_yangon))
         order.write({"team_id": self.team_mandalay.id})
         self.assertEqual(order.warehouse_id, self.warehouse_mandalay)
 
-    def test_team_without_warehouse_keeps_existing_warehouse(self):
+        self.assertEqual(order.order_line.analytic_distribution,
+                         {str(self.team_mandalay.analytic_account_id.id): 100.0})
+
+    def test_team_without_warehouse_is_rejected(self):
         order = self.env["sale.order"].create(self._order_vals(team=self.team_yangon))
-        order.write({"team_id": self.team_without_warehouse.id})
-        self.assertEqual(order.warehouse_id, self.warehouse_yangon)
+        with self.assertRaises(ValidationError):
+            order.write({"team_id": self.team_without_warehouse.id})
 
     def test_confirmation_uses_selected_warehouse(self):
         order = self.env["sale.order"].create(self._order_vals(team=self.team_mandalay))
@@ -162,7 +170,7 @@ class TestSaleTeamWarehouse(TransactionCase):
                 "item_ids": [Command.create({"applied_on": "3_global", "compute_price": "fixed", "fixed_price": 150.0})],
             }
         )
-        vals = self._order_vals()
+        vals = self._order_vals(team=self.team_yangon)
         vals["pricelist_id"] = base_pricelist.id
         vals["order_line"].append(
             Command.create(

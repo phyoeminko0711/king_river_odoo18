@@ -5,6 +5,11 @@ from odoo.exceptions import ValidationError
 class CrmTeam(models.Model):
     _inherit = "crm.team"
 
+    analytic_account_id = fields.Many2one(
+        "account.analytic.account", string="Analytic Account",
+        check_company=True, ondelete="restrict",
+    )
+
     warehouse_id = fields.Many2one(
         "stock.warehouse",
         string="Warehouse",

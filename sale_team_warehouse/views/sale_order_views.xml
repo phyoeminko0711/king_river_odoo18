@@ -1,5 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="sale_order_list_payment_status" model="ir.ui.view">
+        <field name="name">sale.order.list.invoice.payment.status</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_tree"/>
+        <field name="arch" type="xml">
+            <field name="invoice_status" position="after">
+                <field name="invoice_payment_status" widget="badge" optional="show"
+                       decoration-muted="invoice_payment_status == 'not_invoiced'"
+                       decoration-danger="invoice_payment_status in ('cancelled', 'unpaid')"
+                       decoration-warning="invoice_payment_status == 'partial'"
+                       decoration-success="invoice_payment_status == 'paid'"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="sale_order_search_payment_status" model="ir.ui.view">
+        <field name="name">sale.order.search.invoice.payment.status</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_sales_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search/group" position="before">
+                <separator/>
+                <filter name="invoice_payment_not_invoiced" string="Not Invoiced" domain="[('invoice_payment_status', '=', 'not_invoiced')]"/>
+                <filter name="invoice_payment_cancelled" string="Cancelled" domain="[('invoice_payment_status', '=', 'cancelled')]"/>
+                <filter name="invoice_payment_unpaid" string="Unpaid" domain="[('invoice_payment_status', '=', 'unpaid')]"/>
+                <filter name="invoice_payment_partial" string="Partially Paid" domain="[('invoice_payment_status', '=', 'partial')]"/>
+                <filter name="invoice_payment_paid" string="Paid" domain="[('invoice_payment_status', '=', 'paid')]"/>
+                <separator/>
+            </xpath>
+            <xpath expr="//search/group" position="inside">
+                <filter name="group_invoice_payment_status" string="Invoice Payment Status"
+                        context="{'group_by': 'invoice_payment_status'}"/>
+            </xpath>
+        </field>
+    </record>
+
     <record id="view_order_form_sale_team_under_customer" model="ir.ui.view">
         <field name="name">sale.order.form.sale.team.under.customer</field>
         <field name="model">sale.order</field>
@@ -7,6 +43,9 @@
         <field name="priority">99</field>
         <field name="arch" type="xml">
             <xpath expr="//group[@name='sales_person']/field[@name='team_id']" position="replace"/>
+            <field name="payment_term_id" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </field>
             <field name="partner_id" position="attributes">
                 <attribute name="readonly">state == 'cancel'</attribute>
             </field>
@@ -19,13 +58,22 @@
                        domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]"
                        options="{'no_create': True, 'no_create_edit': True, 'no_quick_create': True}"
                        readonly="state != 'draft'"/>
+                <field name="can_choose_sale_team" invisible="1"/>
                 <field name="team_id"
                        context="{'kanban_view_ref': 'sales_team.crm_team_view_kanban'}"
-                       options="{'no_create': True}" readonly="state != 'draft'"/>
+                       options="{'no_create': True, 'no_open': True}" readonly="state != 'draft' or not can_choose_sale_team"/>
                 <field name="analytic_account_id"
-                       options="{'no_create': True, 'no_create_edit': True, 'no_quick_create': True}"
-                       readonly="state != 'draft'"/>
+                       options="{'no_open': True}" readonly="1"/>
             </field>
+            <xpath expr="//field[@name='warehouse_id'][@force_save]" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list//field[@name='analytic_distribution']" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/form//field[@name='analytic_distribution']" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </xpath>
 
             <field name="order_line" position="attributes">
                 <attribute name="readonly">state in ['sale', 'cancel'] or locked</attribute>
