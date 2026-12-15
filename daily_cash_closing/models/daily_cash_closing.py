@@ -78,11 +78,11 @@ class DailyCashClosing(models.Model):
         opening = line_model.read_group(domain + [("date", "<", self.date)], ["balance:sum"], [])
         period = line_model.read_group(domain + [("date", "=", self.date)], ["debit:sum", "credit:sum"], [])
         period_domain = domain + [("date", "=", self.date)]
-        loan_moves = self.env["daily.owner.loan.transaction"].search([
+        loan_moves = self.env["daily.owner.loan.line"].search([
             ("company_id", "=", self.company_id.id),
             ("journal_id", "=", self.journal_id.id),
-            ("date", "=", self.date),
-            ("state", "=", "posted"),
+            ("loan_id.date", "=", self.date),
+            ("loan_id.state", "=", "posted"),
         ]).mapped("move_id")
         loan_lines = line_model.read_group(
             period_domain + [("move_id", "in", loan_moves.ids)],

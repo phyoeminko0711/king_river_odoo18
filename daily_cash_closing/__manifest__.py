@@ -1,6 +1,6 @@
 {
     "name": "Daily Cash and Bank Closing",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.1.0",
     "category": "Accounting/Accounting",
     "summary": "Track owner loans and reconcile daily cash and bank balances",
     "license": "LGPL-3",
