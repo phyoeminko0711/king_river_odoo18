@@ -1,0 +1,183 @@
+<templates xml:space="preserve">
+<t t-name="daily_cash_dashboard.Main">
+ <div class="o_daily_flow h-100 overflow-auto">
+  <div t-if="s.error" class="alert alert-danger"><t t-esc="s.error"/> <button class="btn btn-secondary" t-on-click="() => this.load()">Retry</button></div>
+  <t t-if="s.data">
+   <t t-set="d" t-value="s.data"/><t t-set="sum" t-value="summary"/>
+   <header class="flowbar">
+    <div class="me-auto"><h2>Daily Cash Flow</h2><span t-esc="d.company"/> · <t t-esc="d.currency"/></div>
+    <fieldset class="flowbar" t-att-disabled="s.busy">
+     <label>Reporting Date<input type="date" class="form-control" t-att-value="d.date" t-on-change="ev => this.load({date: ev.target.value})"/></label>
+     <label>Period<select class="form-select" t-on-change="ev => this.load({period: ev.target.value})">
+      <option t-att-selected="s.period === 'day'" value="day">Day</option><option t-att-selected="s.period === 'week'" value="week">Week</option><option t-att-selected="s.period === 'month'" value="month">Month</option>
+     </select></label>
+     <label>Journal<select class="form-select" t-on-change="ev => this.load({journal_id: +ev.target.value})">
+      <option value="0" t-att-selected="!s.journal">All Cash &amp; Bank Journals</option>
+      <option t-foreach="d.journals" t-as="j" t-key="j.id" t-att-value="j.id" t-att-selected="s.journal === j.id" t-esc="j.name"/>
+     </select></label>
+     <button class="btn btn-secondary" title="Refresh" t-on-click="() => this.load()"><i class="fa fa-refresh"/></button>
+     <button class="btn btn-primary" t-on-click="print"><i class="fa fa-print"/> Print / PDF</button>
+    </fieldset>
+   </header>
+   <div t-if="d.excluded.length" class="alert alert-warning">Excluded (currency or liquidity account setup): <t t-esc="d.excluded.join(', ')"/></div>
+   <div t-if="!d.totals.length" class="alert alert-info">No eligible journals.</div>
+   <t t-set="banks" t-value="d.totals.filter(j => j.type === 'bank')"/>
+   <t t-set="cashiers" t-value="d.totals.filter(j => j.session || j.cashier)"/>
+   <div class="metrics primary">
+    <section t-foreach="indicators" t-as="m" t-key="m[0]" t-att-class="m[0]">
+     <div class="metric-label"><i t-attf-class="fa fa-{{m[2]}}" aria-hidden="true"/><span t-esc="m[1]"/></div>
+     <strong t-esc="sum[m[0]] == null || (m[0] === 'bank' and !banks.length) ? '–' : money(sum[m[0]])"/>
+    </section>
+   </div>
+   <div class="overview">
+    <section t-foreach="['incoming','outgoing']" t-as="kind" t-key="kind" t-att-class="kind">
+     <h4 t-esc="kind === 'incoming' ? 'Cash In Breakdown' : 'Cash Out Breakdown'"/>
+     <div class="allocation" t-foreach="Object.entries(d.breakdown[kind])" t-as="pair" t-key="pair[0]">
+      <t t-set="pct" t-value="sum[kind] ? 100 * pair[1] / sum[kind] : 0"/>
+      <div class="pair"><span t-esc="pair[0]"/><b t-esc="money(pair[1])"/><small t-esc="pct.toFixed(1) + '%'"/></div>
+      <div class="track"><div t-att-style="'width:' + pct + '%'"/></div>
+     </div>
+     <p class="text-muted" t-if="!Object.keys(d.breakdown[kind]).length">No activity</p>
+     <div class="pair total">Total <b t-esc="money(sum[kind])"/></div>
+    </section>
+    <section>
+     <h4 class="trend-title">Cash Flow Trend
+      <small><span class="incoming">Cash In</span><span class="outgoing">Cash Out</span></small>
+     </h4>
+     <div class="trend-plot">
+      <canvas t-ref="trend" role="img" aria-label="Daily Cash In and Cash Out by date (MM/DD)"/>
+     </div>
+    </section>
+   </div>
+   <div class="balances" t-if="banks.length || (s.period === 'day' and cashiers.length)">
+    <section t-if="s.period === 'day' and cashiers.length">
+     <h4>Cash Closing Status</h4>
+     <div t-foreach="cashiers" t-as="j" t-key="j.id">
+      <t t-set="closed" t-value="j.state === 'closed'"/>
+      <div class="pair"><b t-esc="j.name"/><span class="shift-state" t-att-class="{incoming: closed}" t-esc="closed ? 'Closed' : j.session ? 'Open' : 'Not opened'"/></div>
+      <div class="shift" t-if="j.session">
+       <t t-set="expected" t-value="closed ? j.snapshot : j.count_expected"/>
+       <t t-set="diff" t-value="j.actual - expected"/>
+       <div>Expected Cash<b t-esc="money(expected)"/></div>
+       <div>Actual Cash<b t-esc="closed || j.actual ? money(j.actual) : '–'"/></div>
+       <div>Difference<b t-att-class="{outgoing: diff !== 0 and (closed || !!j.actual)}" t-esc="closed || j.actual ? money(diff) : '–'"/></div>
+       <div>Owner Handover<b t-esc="closed ? money(j.handover) : '–'"/></div>
+       <div>Remaining Cash<b t-esc="closed ? money(j.remaining) : '–'"/></div>
+      </div>
+     </div>
+    </section>
+    <section t-if="banks.length">
+     <h4>Bank &amp; Wallet Balance</h4>
+     <div class="pair" t-foreach="banks" t-as="j" t-key="j.id"><span t-esc="j.name"/><b t-esc="money(j.expected)"/></div>
+     <div class="pair total">Total <b t-esc="money(sum.bank)"/></div>
+    </section>
+   </div>
+   <div class="metrics secondary">
+    <section t-foreach="[['Linked invoice discounts', d.discounts],['Mapped write-offs', d.writeoffs],['Customer Advance',d.breakdown.incoming['Customer Advance'] || 0],['Supplier Advance',d.breakdown.outgoing['Supplier Advance'] || 0]]" t-as="m" t-key="m[0]">
+     <span t-esc="m[0]"/><b class="d-block" t-esc="money(m[1])"/>
+    </section>
+   </div>
+   <nav class="nav nav-tabs my-3"><button t-foreach="tabs" t-as="tab" t-key="tab" class="nav-link" t-att-class="{active: s.tab === tab_index}" t-on-click="() => this.s.tab = tab_index" t-esc="tab"/></nav>
+   <div t-att-class="single and s.tab === 1 ? 'lower' : ''">
+    <section t-if="s.tab === 0">
+     <t t-set="rows" t-value="filtered"/>
+     <div class="flowbar mb-2"><h4 class="me-auto">Transactions (<t t-esc="rows.length"/>)</h4>
+      <input class="form-control w-auto" placeholder="Search transactions" t-att-value="s.query" t-on-input="ev => {this.s.query = ev.target.value; this.s.page = 0;}"/>
+      <button class="btn btn-secondary" t-on-click="csv"><i class="fa fa-download"/> CSV</button></div>
+     <div class="table-responsive"><table class="table">
+      <thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>Journal</th><th>Category</th><th class="text-end">Amount</th></tr></thead>
+      <tbody><tr t-foreach="rows.slice(s.page*25,s.page*25+25)" t-as="r" t-key="r.id">
+       <td t-esc="r.date"/><td><a href="#" t-on-click.prevent="() => this.openRecord('account.move', r.move)" t-esc="r.ref"/></td>
+       <td t-esc="r.label"/><td t-esc="r.journal"/><td t-esc="r.category"/>
+       <td class="text-end" t-att-class="r.incoming ? 'incoming' : 'outgoing'" t-esc="money(r.incoming ? r.amount : -r.amount)"/>
+      </tr></tbody></table></div>
+     <p t-if="!rows.length">No matching transactions.</p>
+     <div class="text-end" t-if="rows.length > 25">
+      <button class="btn btn-secondary" title="Previous" t-att-disabled="!s.page" t-on-click="() => this.s.page--"><i class="fa fa-chevron-left"/></button>
+      <span class="mx-2" t-esc="s.page+1"/>
+      <button class="btn btn-secondary" title="Next" t-att-disabled="(s.page+1)*25 >= rows.length" t-on-click="() => this.s.page++"><i class="fa fa-chevron-right"/></button>
+     </div>
+    </section>
+    <section t-elif="s.tab === 1">
+     <h4>Cash Closing</h4>
+     <button t-if="s.period !== 'day'" class="btn btn-secondary" t-on-click="() => this.load({period:'day'})">Show daily closing for <t t-esc="d.date"/></button>
+     <div t-else="" class="table-responsive"><table class="table text-end align-middle">
+      <thead><tr><th class="text-start">Journal</th><th>Opening</th><th>In</th><th>Out</th><th>Transfers</th><th>Expected</th><th>Actual</th><th>Difference</th><th>Handover</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody><tr t-foreach="d.totals" t-as="j" t-key="j.id">
+       <t t-set="closed" t-value="j.state === 'closed'"/>
+       <t t-set="waiting" t-value="j.cashier and !j.session and !closed"/>
+       <t t-set="expected" t-value="closed ? j.snapshot : j.count_expected"/>
+       <t t-set="counted" t-value="closed || (j.closing and (!j.session || j.actual))"/>
+       <td class="text-start" t-esc="j.name"/>
+       <td t-esc="waiting ? '–' : money(j.session ? j.morning : j.opening)"/>
+       <td t-esc="money(j.incoming)"/><td t-esc="money(j.outgoing)"/>
+       <td t-esc="j.session ? '–' : money(j.transfer)"/>
+       <td t-esc="waiting ? '–' : money(expected)"/>
+       <td t-esc="counted ? money(j.actual) : '–'"/>
+       <td t-att-class="{outgoing: !!counted and j.actual !== expected}" t-esc="counted ? money(j.actual - expected) : '–'"/>
+       <td t-esc="j.session and closed ? money(j.handover) : '–'"/>
+       <td t-esc="closed ? 'Closed' : waiting ? 'Not opened' : j.closing ? 'Draft' : 'Open'"/>
+       <td><button class="btn btn-secondary btn-sm" t-att-disabled="s.busy" t-on-click="() => this.selectClosing(j)" t-esc="closed ? 'View' : waiting ? 'Open' : 'Count'"/></td>
+      </tr></tbody>
+     </table></div>
+    </section>
+    <section t-else="" class="owner-report">
+     <h4>Summary Report</h4>
+     <p><t t-esc="d.start"/> to <t t-esc="d.end"/> · <t t-esc="s.journal ? d.totals[0].name : 'All Cash &amp; Bank Journals'"/> · <t t-esc="d.currency"/></p>
+     <div class="pair total">Opening Ledger Balance<b t-esc="money(sum.opening)"/></div>
+     <div t-foreach="['incoming','outgoing']" t-as="kind" t-key="kind">
+      <div class="pair" t-foreach="Object.entries(d.breakdown[kind])" t-as="item" t-key="item[0]">
+       <span t-esc="item[0]"/><span t-esc="money(kind === 'incoming' ? item[1] : -item[1])"/>
+      </div>
+      <div class="pair total" t-att-class="kind"><span t-esc="kind === 'incoming' ? 'Total Cash In' : 'Total Cash Out'"/><b t-esc="money(sum[kind])"/></div>
+     </div>
+     <div class="pair">Net Cash Flow<b t-esc="money(sum.net)"/></div>
+     <div class="pair">Net Cashier Transfers<b t-esc="money(sum.transfer)"/></div>
+     <div class="pair total">Closing Ledger Balance<b t-esc="money(sum.expected)"/></div>
+     <h4 class="mt-4">Journal Balances</h4>
+     <div class="pair" t-foreach="d.totals" t-as="j" t-key="j.id"><span t-esc="j.name"/><b t-esc="money(j.expected)"/></div>
+     <div class="pair total" t-if="banks.length">Total Bank &amp; Wallet<b t-esc="money(sum.bank)"/></div>
+     <t t-if="d.shifts.length">
+      <h4 class="mt-4">Cashier Sessions</h4>
+      <div class="table-responsive"><table class="table text-end">
+       <thead><tr><th class="text-start">Date</th><th>Journal</th><th>Morning Cash</th><th>Expected</th><th>Actual</th><th>Difference</th><th>Owner Handover</th><th>Status</th></tr></thead>
+       <tbody><tr t-foreach="d.shifts" t-as="r" t-key="r.id">
+        <td class="text-start" t-esc="r.date"/><td t-esc="r.name"/><td t-esc="money(r.opening)"/>
+        <td t-esc="money(r.expected)"/><td t-esc="r.closed ? money(r.actual) : '–'"/>
+        <td t-esc="r.closed ? money(r.actual - r.expected) : '–'"/><td t-esc="r.closed ? money(r.handover) : '–'"/>
+        <td t-esc="r.closed ? 'Closed' : 'Draft'"/>
+       </tr></tbody>
+      </table></div>
+     </t>
+    </section>
+    <section t-if="single and s.tab === 1">
+     <t t-set="j" t-value="single"/>
+     <h4 t-esc="j.name + ' · Closing'"/>
+     <button t-if="j.cashier and !j.session and j.state !== 'closed'" class="btn btn-primary" t-on-click="() => this.openMorning(j)">Morning Cash Opening</button>
+     <t t-else="">
+     <div class="pair" t-if="j.session">Morning Cash <b t-esc="money(j.morning)"/></div>
+     <div class="pair" t-else="">Opening <b t-esc="money(j.opening)"/></div>
+     <div class="pair">Expected (live) <b t-esc="money(j.count_expected)"/></div>
+     <t t-if="j.session and j.state === 'closed'">
+      <div class="pair">Handover <b t-esc="money(j.handover)"/></div>
+      <div class="pair">Remaining Cash <b t-esc="money(j.remaining)"/></div>
+     </t>
+     <t t-if="j.state === 'closed'">
+      <div class="pair">Expected at close <b t-esc="money(j.snapshot)"/></div>
+      <div class="pair">Later change <b t-esc="money(j.late)"/></div>
+     </t>
+     <form t-on-submit.prevent="countCash" t-if="j.type === 'cash' and d.currency === 'MMK' and j.state !== 'closed'">
+      <div class="notes"><label t-foreach="notes" t-as="note" t-key="note"><t t-esc="money(note)"/>
+       <input class="form-control" type="number" min="0" step="1" placeholder="0" t-model="s.counts[note]"/></label></div>
+      <button class="btn btn-secondary my-2" type="submit">Calculate Count</button>
+     </form>
+     <label class="pair">Actual <input type="number" class="form-control w-50" step="any" t-model="s.actual" t-att-disabled="j.state === 'closed'"/></label>
+     <div class="pair total">Difference <b t-esc="s.actual === '' ? '-' : money(s.actual - (j.state === 'closed' ? j.snapshot : j.count_expected))"/></div>
+     <button class="btn btn-primary mt-2" t-att-disabled="s.busy" t-on-click="() => this.closing(j)" t-esc="j.state === 'closed' || s.actual === '' ? 'Open Closing' : 'Save Draft &amp; Review'"/>
+     </t>
+    </section>
+   </div>
+  </t>
+ </div>
+</t>
+</templates>

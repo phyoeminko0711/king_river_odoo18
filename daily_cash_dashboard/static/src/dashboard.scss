@@ -1,0 +1,92 @@
+.o_daily_flow {
+    background: #f5f6f8;
+    color: #243142;
+    padding: 20px;
+    font-variant-numeric: tabular-nums;
+    .flowbar, .pair {display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+    .flowbar {align-items:end;}
+    header.flowbar {margin-bottom:18px; color:#536173;}
+    h2 {font-size:22px; color:#202f43;}
+    .metrics:not(.secondary) {margin-bottom:18px;}
+    .trend-title {display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+    .trend-title small {display:flex; gap:14px;}
+    .trend-title span::before {
+        content:""; display:inline-block; width:10px; height:10px;
+        margin-right:5px; border-radius:2px; background:currentColor;
+        print-color-adjust:exact;
+    }
+    .trend-plot {position:relative; height:220px;}
+    h2, h4 {margin:0; font-weight:600;}
+    h4 {font-size:15px; margin-bottom:12px; color:#26384e;}
+    .primary {grid-template-columns:repeat(6,minmax(0,1fr));}
+    .primary section {display:flex; flex-direction:column; justify-content:space-between; padding:15px;}
+    .metric-label {display:flex; align-items:center; gap:9px; font-weight:500;}
+    .metric-label span {color:#526175;}
+    .morning, .opening {color:#99601b;}
+    .cashierExpected, .expected {color:#594981;}
+    .allocation {margin-bottom:14px;}
+    .allocation .pair {color:#27364a; border:0; padding:6px 0;}
+    .allocation b {margin-left:auto;}
+    .allocation small {color:#536173; min-width:46px; text-align:right;}
+    .track {background:#edf1f4; border-radius:3px; overflow:hidden;}
+    .track div {height:5px; background:currentColor; print-color-adjust:exact;}
+    .balances {display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:14px; margin-bottom:14px;}
+    .shift-state {font-weight:600; background:#f1f5f6; padding:3px 10px; border-radius:4px;}
+    .shift {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; padding:10px 0; color:#536173;}
+    .shift b {display:block; margin-top:4px; color:#233447; font-size:15px;}
+    .metrics, .overview, .lower, .notes {
+        display:grid; gap:14px; margin-bottom:14px;
+        grid-template-columns:repeat(4,minmax(0,1fr));
+    }
+    .overview {grid-template-columns:1fr 1fr 1.6fr;}
+    .lower {grid-template-columns:minmax(0,1fr) 340px;}
+    section {min-width:0; background:white; border:1px solid #dee2e8; border-radius:6px; padding:16px; overflow-wrap:anywhere;}
+    .incoming, .incoming h4 {color:#10754f;}
+    .outgoing, .outgoing h4 {color:#bc303b;}
+    .net {color:#225dab;}
+    .bank {color:#16666b;}
+    .metrics strong {display:block;font-size:20px;margin-top:12px;font-weight:600;}
+    .metrics b {font-size:15px;}
+    .secondary {margin-bottom:4px;}
+    .secondary section {padding:10px 16px; color:#536173;}
+    .secondary b {color:#243142;}
+    .pair {justify-content:space-between; padding:9px 0; border-top:1px solid #ebedf0;}
+    .total {font-weight:700; background:#f3f5f9; padding:9px;}
+    .notes {gap:6px; margin:9px 0;}
+    label {min-width:0;}
+    .table {white-space:nowrap;}
+    .print-only {display:none;}
+    @media (max-width:1450px) {
+        .metrics.primary {grid-template-columns:repeat(3,minmax(0,1fr));}
+    }
+    @media (max-width:1100px) {
+        .balances {grid-auto-flow:row;}
+        .metrics, .overview {grid-template-columns:repeat(2,minmax(0,1fr));}
+        .overview section:last-child {grid-column:1/-1;}
+        .lower {grid-template-columns:100%;}
+    }
+    @media (max-width:760px) {
+        .metrics.primary, .shift {grid-template-columns:repeat(2,minmax(0,1fr));}
+        .metrics strong {font-size:16px;}
+    }
+    @media (max-width:600px) {
+        padding:10px;
+        .metrics, .overview {grid-template-columns:100%;}
+        .nav-link {padding:8px;}
+        .flowbar label {width:100%;}
+    }
+    @media (max-width:400px) {
+        .metrics.primary, .shift {grid-template-columns:100%;}
+    }
+}
+@media print {
+    body:has(.o_daily_flow) {
+        &, .o_action_manager, .o_daily_flow {height:auto !important; overflow:visible !important; display:block !important;}
+        .o_main_navbar, .o_daily_flow fieldset, .o_daily_flow nav, .o_daily_flow button,
+        .o_daily_flow form, .o_daily_flow section:has(.flowbar) {display:none !important;}
+        .o_daily_flow {padding:0; background:white;}
+        .o_daily_flow .lower, .o_daily_flow .print-only {display:block;}
+        .o_daily_flow section {break-inside:avoid;}
+        .o_daily_flow .table {white-space:normal; font-size:10px;}
+    }
+}
