@@ -24,11 +24,10 @@ class TestDailyCashClosing(AccountTestInvoicingCommon):
             "reference": f"Owner {direction}",
             "date": "2026-01-10",
             "company_id": self.company.id,
-            "journal_id": self.journal.id,
+            "line_ids": [Command.create({"journal_id": self.journal.id, "amount": amount})],
             "owner_id": self.partner_a.id,
             "loan_account_id": self.loan_account.id,
             "direction": direction,
-            "amount": amount,
         })
 
     def _closing(self, actual):
@@ -42,7 +41,7 @@ class TestDailyCashClosing(AccountTestInvoicingCommon):
     def test_owner_loan_and_counted_closing(self):
         funding = self._loan("funding", 1000)
         funding.action_post()
-        self.assertEqual(funding.move_id.state, "posted")
+        self.assertEqual(funding.line_ids.move_id.state, "posted")
         closing = self._closing(1050)
         self.assertEqual(closing.owner_funding, 1000)
         self.assertEqual(closing.cash_in, 1000)
@@ -59,6 +58,28 @@ class TestDailyCashClosing(AccountTestInvoicingCommon):
         closing.invalidate_recordset()
         self.assertEqual(closing.expected_closing, 1000)
         self.assertEqual(closing.late_entry_difference, -200)
+
+    def test_split_loan(self):
+        cash = self.env["account.journal"].create({
+            "name": "Loan Cash", "code": "LCASH", "type": "cash",
+            "company_id": self.company.id,
+        })
+        for direction, bank_amount, cash_amount in [("funding", 500, 300), ("repayment", 50, 20)]:
+            loan = self._loan(direction, bank_amount)
+            loan.write({"line_ids": [Command.create({"journal_id": cash.id, "amount": cash_amount})]})
+            self.assertEqual(loan.amount, bank_amount + cash_amount)
+            loan.action_post()
+            self.assertEqual(len(loan.line_ids.move_id), 2)
+            self.assertTrue(all(m.state == "posted" for m in loan.line_ids.move_id))
+            with self.assertRaises(UserError):
+                loan.line_ids.unlink()
+        bank = self._closing(450)
+        other = self.env["daily.cash.closing"].create({
+            "date": bank.date, "company_id": self.company.id,
+            "journal_id": cash.id, "actual_counted": 280,
+        })
+        self.assertEqual((bank.owner_funding, bank.owner_repayment), (500, 50))
+        self.assertEqual((other.owner_funding, other.owner_repayment), (300, 20))
 
     def test_manual_journal_entry_changes_closing(self):
         closing = self._closing(300)
