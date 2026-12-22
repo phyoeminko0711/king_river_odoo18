@@ -8,7 +8,7 @@ class AccountJournal(models.Model):
     daily_main_cash_id = fields.Many2one(
         "account.journal", string="Main Cash Journal", ondelete="restrict",
         check_company=True, copy=False,
-        help="Set only on a cashier cash journal. Close Day returns its counted cash to this journal.",
+        help="Set only on a cashier cash journal. Close Day posts the handover to this journal.",
     )
 
     @api.constrains("daily_main_cash_id", "default_account_id", "type", "currency_id", "company_id")
@@ -42,14 +42,24 @@ class MorningCashOpening(models.TransientModel):
     amount = fields.Monetary(required=True, string="Opening Cash")
     reference = fields.Char()
 
+    previous_balance = fields.Monetary(compute="_compute_opening")
+    total_opening = fields.Monetary(compute="_compute_opening")
+
+    @api.depends("journal_id", "date", "amount")
+    def _compute_opening(self):
+        for wizard in self:
+            wizard.previous_balance = self.env["daily.cash.closing"]._previous_cash(
+                wizard.journal_id, wizard.date) if wizard.journal_id and wizard.date else 0
+            wizard.total_opening = wizard.previous_balance + wizard.amount
+
     def action_open_day(self):
         self.ensure_one()
         if not self.env.user.has_group("account.group_account_user"):
             raise AccessError(_("Accounting access required."))
         if not self.main_id or self.company_id != self.env.company or self.journal_id.company_id != self.company_id:
             raise ValidationError(_("Select a configured cashier journal in the current company."))
-        if self.currency_id.compare_amounts(self.amount, 0) <= 0:
-            raise ValidationError(_("Opening cash must be positive."))
+        if self.currency_id.compare_amounts(self.amount, 0) < 0:
+            raise ValidationError(_("Manual opening cannot be negative."))
         model = self.env["daily.cash.closing"]
         closing = model.search([("company_id", "=", self.company_id.id),
                                 ("journal_id", "=", self.journal_id.id), ("date", "=", self.date)])

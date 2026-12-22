@@ -26,7 +26,7 @@
                                 <tr><th>Expected Closing</th><th class="text-end"><span t-field="closing.expected_closing"/></th></tr>
                                 <tr><th>Actual Counted / Bank Balance</th><th class="text-end"><span t-field="closing.actual_counted"/></th></tr>
                                 <tr><th>Difference</th><th class="text-end"><span t-field="closing.difference"/></th></tr>
-                                <t t-if="closing.opening_move_id and closing.state == 'closed'">
+                                <t t-if="closing.main_cash_id and closing.state == 'closed'">
                                     <tr><th>Handover to <span t-field="closing.main_cash_id"/></th><td class="text-end"><span t-field="closing.handover_amount"/></td></tr>
                                     <tr><th>Remaining Cash</th><td class="text-end"><span t-field="closing.remaining_cash"/></td></tr>
                                 </t>
