@@ -23,17 +23,17 @@
             <form string="Daily Cash/Bank Closing" delete="0">
                 <header>
                     <button name="action_close" type="object" string="Close Day" class="oe_highlight" invisible="state != 'draft'"
-                            confirm="Close this day? For a cashier opening, all counted cash will be posted back to Main Cash."/>
+                            confirm="Close this day? For a cashier opening, the selected handover amount will be posted back to Main Cash."/>
                     <button name="action_view_journal_items" type="object" string="Journal Items"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,closed"/>
                 </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="company_id" readonly="state == 'closed' or opening_move_id"/>
-                            <field name="date" readonly="state == 'closed' or opening_move_id"/>
-                            <field name="journal_id" domain="[('company_id', '=', company_id), ('type', 'in', ('bank', 'cash'))]" readonly="state == 'closed' or opening_move_id"/>
-                            <field name="main_cash_id" invisible="not opening_move_id"/>
+                            <field name="company_id" readonly="state == 'closed' or main_cash_id"/>
+                            <field name="date" readonly="state == 'closed' or main_cash_id"/>
+                            <field name="journal_id" domain="[('company_id', '=', company_id), ('type', 'in', ('bank', 'cash'))]" readonly="state == 'closed' or main_cash_id"/>
+                            <field name="main_cash_id" invisible="not main_cash_id"/>
                             <field name="opening_move_id" invisible="not opening_move_id"/>
                             <field name="handover_move_id" invisible="not handover_move_id"/>
                             <field name="journal_type" invisible="1"/>
@@ -45,18 +45,21 @@
                     </group>
                     <group>
                         <group string="Ledger Balance">
+                            <field name="carry_cash" invisible="not main_cash_id"/>
                             <field name="opening_balance"/>
                             <field name="cash_in"/>
-                            <field name="owner_funding" invisible="opening_move_id"/>
+                            <field name="owner_funding" invisible="main_cash_id"/>
                             <field name="cash_out"/>
-                            <field name="owner_repayment" invisible="opening_move_id"/>
+                            <field name="owner_repayment" invisible="main_cash_id"/>
                             <field name="expected_closing"/>
                         </group>
                         <group string="Counted Balance">
                             <field name="actual_counted" readonly="state == 'closed'"/>
                             <field name="difference"/>
-                            <field name="handover_amount" invisible="not opening_move_id or state != 'closed'"/>
-                            <field name="remaining_cash" invisible="not opening_move_id or state != 'closed'"/>
+                            <field name="partial_handover" invisible="not main_cash_id or state == 'closed'"/>
+                            <field name="return_amount" invisible="not main_cash_id or not partial_handover or state == 'closed'"/>
+                            <field name="handover_amount" invisible="not main_cash_id or state != 'closed'"/>
+                            <field name="remaining_cash" invisible="not main_cash_id or state != 'closed'"/>
                             <field name="late_entry_difference" invisible="state != 'closed' or late_entry_difference == 0"/>
                             <field name="note" readonly="state == 'closed'"/>
                         </group>

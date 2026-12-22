@@ -18,8 +18,16 @@
     .trend-plot {position:relative; height:220px;}
     h2, h4 {margin:0; font-weight:600;}
     h4 {font-size:15px; margin-bottom:12px; color:#26384e;}
-    .primary {grid-template-columns:repeat(6,minmax(0,1fr));}
-    .primary section {display:flex; flex-direction:column; justify-content:space-between; padding:15px;}
+    header select {max-width:205px;}
+    .metrics.primary {
+        grid-template-columns:1.1fr 1.85fr .95fr 2.2fr;
+        gap:12px;
+        section {display:flex; align-items:stretch; padding:16px 0;}
+        section > div {flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between; padding:0 12px;}
+        section > div + div {border-left:1px solid #d9dfe6;}
+        i {font-size:17px;}
+        strong {overflow-wrap:anywhere;}
+    }
     .metric-label {display:flex; align-items:center; gap:9px; font-weight:500;}
     .metric-label span {color:#526175;}
     .morning, .opening {color:#99601b;}
@@ -56,8 +64,8 @@
     label {min-width:0;}
     .table {white-space:nowrap;}
     .print-only {display:none;}
-    @media (max-width:1450px) {
-        .metrics.primary {grid-template-columns:repeat(3,minmax(0,1fr));}
+    @media (max-width:1200px) {
+        .metrics.primary {grid-template-columns:1fr 2fr;}
     }
     @media (max-width:1100px) {
         .balances {grid-auto-flow:row;}
@@ -66,7 +74,9 @@
         .lower {grid-template-columns:100%;}
     }
     @media (max-width:760px) {
-        .metrics.primary, .shift {grid-template-columns:repeat(2,minmax(0,1fr));}
+        .metrics.primary {grid-template-columns:100%;}
+        .shift {grid-template-columns:repeat(2,minmax(0,1fr));}
+        header select {max-width:100%;}
         .metrics strong {font-size:16px;}
     }
     @media (max-width:600px) {

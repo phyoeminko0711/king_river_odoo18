@@ -16,7 +16,7 @@ export class CashDashboard extends Component {
         this.action = useService("action");
         this.notes = notes;
         this.tabs = ["Transactions", "Cash Closing", "Summary Report"];
-        this.s = useState({data: null, journal: 0, period: "day", tab: 0, query: "",
+        this.s = useState({data: null, journal: 0, analytic: 0, period: "day", tab: 0, query: "",
             busy: false, page: 0, counts: {}, actual: "", error: ""});
         const plot = useRef("trend");
         onWillStart(() => loadBundle("web.chartjs_lib"));
@@ -31,11 +31,11 @@ export class CashDashboard extends Component {
 
     async load(change = {}) {
         const s = this.s;
-        const args = {date: s.data?.date || false, period: s.period, journal_id: s.journal, ...change};
+        const args = {date: s.data?.date || false, period: s.period, journal_id: s.journal, analytic_id: s.analytic, ...change};
         s.busy = true;
         try {
             const data = await this.orm.call("daily.cash.closing", "get_daily_flow", [], args);
-            Object.assign(s, {data, journal: args.journal_id, period: args.period,
+            Object.assign(s, {data, journal: args.journal_id, analytic: args.analytic_id, period: args.period,
                 query: "", page: 0, counts: {}, error: "",
                 actual: data.totals[0]?.session && !data.totals[0].actual &&
                     data.totals[0].state !== "closed" ? "" : data.totals[0]?.actual ?? ""});
@@ -62,6 +62,9 @@ export class CashDashboard extends Component {
             }
         }
         result.net = result.incoming - result.outgoing;
+        if (this.s.analytic) {
+            return {incoming: result.incoming, outgoing: result.outgoing, net: result.net};
+        }
         const shifts = this.s.data.totals.filter(j => j.session);
         if (shifts.length) {
             result.morning = shifts.reduce((sum, j) => sum + j.morning, 0);
@@ -73,7 +76,7 @@ export class CashDashboard extends Component {
 
     get indicators() {
         const day = this.s.period === "day";
-        return [
+        const items = [
             day ? ["morning", "Morning Opening Cash", "sun-o"] : ["opening", "Opening Balance", "calendar"],
             ["incoming", "Total Cash In", "arrow-down"],
             ["outgoing", "Total Cash Out", "arrow-up"],
@@ -81,6 +84,7 @@ export class CashDashboard extends Component {
             day ? ["cashierExpected", "Expected Closing Cash", "calculator"] : ["expected", "Closing Balance", "calculator"],
             ["bank", "Bank & Wallet Balance", "university"],
         ];
+        return [[items[0]], items.slice(1, 3), [items[3]], items.slice(4)];
     }
 
     get series() {
@@ -126,7 +130,7 @@ export class CashDashboard extends Component {
     }
 
     get single() {
-        return this.s.period === "day" && this.s.journal ? this.s.data.totals[0] : null;
+        return !this.s.analytic && this.s.period === "day" && this.s.journal ? this.s.data.totals[0] : null;
     }
 
     selectClosing(j) {
