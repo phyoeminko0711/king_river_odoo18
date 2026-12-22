@@ -23,12 +23,14 @@
                     <field name="journal_id" options="{'no_create': True}"
                            domain="[('type','=','cash'),('company_id','=',company_id),('daily_main_cash_id','!=',False)]"/>
                     <field name="main_id"/>
-                    <field name="amount"/>
+                    <field name="previous_balance"/>
+                    <field name="amount" string="Manual Opening Cash"/>
+                    <field name="total_opening"/>
                     <field name="reference"/>
                 </group>
                 <footer>
                     <button name="action_open_day" type="object" string="Post Opening" class="btn-primary"
-                            confirm="Transfer the opening amount from Main Cash to the cashier?"/>
+                            confirm="Transfer only the manual opening amount from Main Cash to the cashier?"/>
                     <button special="cancel" string="Cancel" class="btn-secondary"/>
                 </footer>
             </form>
