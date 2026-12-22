@@ -96,8 +96,10 @@ class SaleOrder(models.Model):
             if product.is_storable
             and float_compare(quantity, 0.0, precision_rounding=product.uom_id.rounding) > 0
         ]
-        return products.browse(product_ids)
+        # Stock aggregation is elevated, but the order must only expose readable variants.
+        return self.env["product.product"].search([("id", "in", product_ids)])
 
+    @api.depends_context("uid")
     @api.depends("warehouse_id")
     def _compute_available_sale_products(self):
         for order in self:
