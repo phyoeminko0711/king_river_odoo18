@@ -68,6 +68,21 @@ class TestProductCategoryVisibility(TransactionCase):
         self.assertEqual(defaults["team_id"], team.id)
         self.assertEqual(defaults["analytic_account_id"], account.id)
         self.assertEqual(defaults["warehouse_id"], team.warehouse_id.id)
+        restricted, allowed = variant_model.create([
+            {"name": "Restricted Part", "categ_id": child.id, "is_storable": True},
+            {"name": "Visible Part", "is_storable": True},
+        ])
+        for part in (restricted, allowed):
+            self.env["stock.quant"]._update_available_quantity(
+                part, team.warehouse_id.lot_stock_id, 1,
+            )
+        draft = sales.new({"team_id": team.id, "warehouse_id": team.warehouse_id.id})
+        self.assertIn(restricted.id, draft.sudo().available_sale_product_ids.ids)
+        self.assertNotIn(restricted.id, draft.available_sale_product_ids.ids)
+        self.assertNotIn(restricted.product_tmpl_id.id, draft.available_sale_template_ids.ids)
+        self.assertIn(allowed.id, draft.available_sale_product_ids.ids)
+        self.assertIn(allowed.product_tmpl_id.id, draft.available_sale_template_ids.ids)
+
         order = self.env["sale.order"].create({
             "team_id": team.id,
             "partner_id": partner.id,
