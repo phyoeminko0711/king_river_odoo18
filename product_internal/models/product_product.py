@@ -43,6 +43,7 @@ class ProductProduct(models.Model):
                     [("name", operator, name)],
                     [("brand_id.name", operator, name)],
                     [("product_tmpl_id.model_engine", operator, name)],
+                    [("product_tmpl_id.car_name", operator, name)],
                 ]
             )
             domain = expression.AND([args, search_domain])

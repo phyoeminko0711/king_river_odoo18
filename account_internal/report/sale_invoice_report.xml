@@ -34,9 +34,9 @@
             <t t-foreach="docs" t-as="doc">
                 <t t-set="company" t-value="doc.company_id or res_company"/>
                 <t t-set="currency" t-value="doc.currency_id or company.currency_id"/>
-                <t t-set="lines" t-value="doc.invoice_line_ids.filtered(lambda line: line.display_type == 'product')"/>
-                <t t-set="gross_total" t-value="sum(lines.mapped(lambda line: line.quantity * line.price_unit))"/>
-                <t t-set="discount_total" t-value="gross_total - doc.amount_untaxed"/>
+                <t t-set="discount_product" t-value="'sale_discount_product_id' in company and company.sale_discount_product_id"/>
+                <t t-set="lines" t-value="doc.invoice_line_ids.filtered(lambda line: line.display_type == 'product' and not (discount_product and line.product_id == discount_product and line.price_subtotal &lt; 0))"/>
+                <t t-set="gross_total" t-value="0.0"/>
                 <t t-set="paid_total" t-value="doc.amount_total - doc.amount_residual"/>
                 <t t-set="customer_address" t-value="doc.partner_id._display_address(without_company=True).strip()"/>
                 <t t-set="shop_1_address" t-value="company.invoice_shop_1_address or 'အမှတ် (၆၁၉၊ ၆၃၁၊ ၆၃၂)၊ အမှတ် (၃) လမ်းမကြီး၊ ဖူးပွင့်စုံအနီး၊ စုပေါင်း (၃) ရပ်ကွက်၊ မင်္ဂလာဒုံမြို့နယ်၊ ရန်ကုန်မြို့။'"/>
@@ -178,6 +178,9 @@
                             </tr></thead>
                             <tbody>
                                 <tr t-foreach="lines" t-as="line">
+                                    <!-- Show the untaxed amount before line discounts, including for tax-inclusive prices. -->
+                                    <t t-set="gross_line" t-value="line.tax_ids.compute_all(line.price_unit, currency, line.quantity, line.product_id, doc.partner_id, doc.move_type == 'out_refund')['total_excluded'] if line.discount else line.price_subtotal"/>
+                                    <t t-set="gross_total" t-value="gross_total + currency.round(gross_line)"/>
                                     <td class="kr-center"><span t-esc="line_index + 1"/></td>
                                     <td class="kr-description">
                                         <span t-if="line.product_id" t-field="line.product_id.name"/>
@@ -185,7 +188,7 @@
                                     </td>
                                     <td class="kr-center"><span t-field="line.quantity"/></td>
                                     <td class="kr-right"><span t-field="line.price_unit" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
-                                    <td class="kr-right"><span t-field="line.price_subtotal" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
+                                    <td class="kr-right"><span t-esc="gross_line" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td>
                                 </tr>
                                 <tr t-foreach="range(max(0, 15 - len(lines)))" t-as="blank_row">
                                     <td class="kr-center"><span t-esc="len(lines) + blank_row + 1"/></td><td></td><td></td><td></td><td></td>
@@ -219,6 +222,7 @@
                                 </table>
                             </div>
                             <div class="kr-totals"><table>
+                                <t t-set="discount_total" t-value="currency.round(gross_total - doc.amount_untaxed)"/>
                                 <tr><td class="kr-total-label">Sub Total</td><td class="kr-right"><span t-esc="gross_total" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td></tr>
                                 <tr><td class="kr-total-label">Discount</td><td class="kr-right"><span t-esc="discount_total" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td></tr>
                                 <tr><td class="kr-total-label">Paid Amount</td><td class="kr-right"><span t-esc="paid_total" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td></tr>

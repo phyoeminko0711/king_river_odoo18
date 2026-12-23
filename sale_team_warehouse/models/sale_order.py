@@ -6,6 +6,51 @@ from odoo.tools import float_compare
 class SaleOrder(models.Model):
     _inherit = "sale.order"
 
+    invoice_payment_status = fields.Selection(
+        [
+            ("not_invoiced", "Not Invoiced"),
+            ("cancelled", "Cancelled"),
+            ("unpaid", "Unpaid"),
+            ("partial", "Partially Paid"),
+            ("paid", "Paid"),
+        ],
+        string="Invoice Payment Status",
+        compute="_compute_invoice_payment_status",
+        store=True,
+        groups="base.group_user",
+        help="Draft and in-payment invoices count as unpaid until settled. "
+             "Cancelled and fully reversed invoices are excluded from active invoices.",
+    )
+
+    @api.depends(
+        "order_line.invoice_lines.move_id.move_type",
+        "order_line.invoice_lines.move_id.state",
+        "order_line.invoice_lines.move_id.payment_state",
+    )
+    def _compute_invoice_payment_status(self):
+        for order in self:
+            invoices = order.order_line.invoice_lines.move_id.filtered(
+                lambda move: move.move_type == "out_invoice"
+            )
+            active = invoices.filtered(
+                lambda move: move.state != "cancel" and move.payment_state != "reversed"
+            )
+            states = {
+                move.payment_state if move.state == "posted" else "not_paid"
+                for move in active
+            }
+            if not invoices:
+                status = "not_invoiced"
+            elif not states:
+                status = "cancelled"
+            elif states == {"paid"}:
+                status = "paid"
+            elif states.intersection({"paid", "partial"}):
+                status = "partial"
+            else:
+                status = "unpaid"
+            order.invoice_payment_status = status
+
     available_sale_product_ids = fields.Many2many(
         "product.product",
         compute="_compute_available_sale_products",
@@ -51,8 +96,10 @@ class SaleOrder(models.Model):
             if product.is_storable
             and float_compare(quantity, 0.0, precision_rounding=product.uom_id.rounding) > 0
         ]
-        return products.browse(product_ids)
+        # Stock aggregation is elevated, but the order must only expose readable variants.
+        return self.env["product.product"].search([("id", "in", product_ids)])
 
+    @api.depends_context("uid")
     @api.depends("warehouse_id")
     def _compute_available_sale_products(self):
         for order in self:
@@ -145,66 +192,98 @@ class SaleOrder(models.Model):
     def _onchange_analytic_account_id(self):
         self._apply_header_analytic_distribution()
 
-    def _get_sales_team_warehouse(self, team, company):
-        """Return the team's warehouse after validating company consistency."""
-        if not team or not team.warehouse_id:
-            return self.env["stock.warehouse"]
-        warehouse = team.warehouse_id
-        if company and warehouse.company_id and warehouse.company_id != company:
-            raise ValidationError(
-                _("The selected Warehouse must belong to the same company as the Sales Team.")
-            )
-        return warehouse
+    can_choose_sale_team = fields.Boolean(compute="_compute_can_choose_sale_team")
 
-    def _apply_sales_team_warehouse(self):
-        """Set the sale order warehouse from its sales team when configured."""
+    @api.model
+    def _can_choose_team(self):
+        return self.env.su or self.env.user.has_group("sales_team.group_sale_manager")
+
+    @api.depends_context("uid")
+    def _compute_can_choose_sale_team(self):
+        self.can_choose_sale_team = self._can_choose_team()
+
+    @api.model
+    def _login_team(self):
+        teams = self.env["crm.team"].search([
+            ("company_id", "in", [False, self.env.company.id]),
+            ("member_ids", "in", [self.env.uid]),
+        ], limit=2)
+        if len(teams) != 1:
+            raise ValidationError(_("Assign your user to exactly one Sales Team."))
+        return teams
+
+    @api.model
+    def default_get(self, fields_list):
+        vals = super().default_get(fields_list)
+        if "team_id" in fields_list and not self._can_choose_team():
+            team = self._login_team()
+            vals["team_id"] = team.id
+            for key in ("warehouse_id", "analytic_account_id"):
+                if key in fields_list:
+                    vals[key] = team[key].id
+        return vals
+
+    @api.depends("partner_id", "user_id")
+    def _compute_team_id(self):
+        # Keep the chosen team when a customer supplies a different salesperson.
+        missing = self.filtered(lambda order: not order.team_id)
+        if missing:
+            super(SaleOrder, missing)._compute_team_id()
+
+    @api.depends("user_id", "company_id", "team_id")
+    def _compute_warehouse_id(self):
+        super()._compute_warehouse_id()
         for order in self:
-            warehouse = order._get_sales_team_warehouse(order.team_id, order.company_id)
-            if warehouse:
-                order.warehouse_id = warehouse
+            if order.state in ("draft", "sent") and order.team_id.warehouse_id:
+                order.warehouse_id = order.team_id.warehouse_id
 
     @api.onchange("team_id")
     def _onchange_team_id_set_warehouse(self):
-        self._apply_sales_team_warehouse()
+        self.analytic_account_id = self.team_id.analytic_account_id
+        self.warehouse_id = self.team_id.warehouse_id
+        self._apply_header_analytic_distribution()
 
-    @api.onchange("user_id")
-    def _onchange_user_id_set_team_warehouse(self):
-        self._compute_team_id()
-        self._apply_sales_team_warehouse()
+    @api.model
+    def _team_values(self, team):
+        if not self._can_choose_team() and team != self._login_team():
+            raise AccessError(_("You can only use your assigned Sales Team."))
+        if not team or not team.analytic_account_id.active:
+            raise ValidationError(_("Please configure an active Analytic Account on your Sales Team before saving a Sales Order."))
+        if not team.warehouse_id.active:
+            raise ValidationError(_("Please configure a Warehouse on your Sales Team."))
+        return dict(team_id=team.id, warehouse_id=team.warehouse_id.id,
+                    analytic_account_id=team.analytic_account_id.id)
 
     @api.model_create_multi
     def create(self, vals_list):
-        team_model = self.env["crm.team"]
         for vals in vals_list:
-            team_id = vals.get("team_id")
-            if team_id and "warehouse_id" not in vals:
-                company = self.env["res.company"].browse(
-                    vals.get("company_id") or self.env.company.id
-                )
-                warehouse = self._get_sales_team_warehouse(team_model.browse(team_id), company)
-                if warehouse:
-                    vals["warehouse_id"] = warehouse.id
-
-        orders = super().create(vals_list)
-
-        for order, vals in zip(orders, vals_list):
-            if "warehouse_id" not in vals and order.team_id.warehouse_id:
-                order.with_context(skip_sale_team_warehouse=True)._apply_sales_team_warehouse()
-            if vals.get("analytic_account_id"):
-                order._apply_header_analytic_distribution()
-        return orders
+            team_id = vals.get("team_id") or self.default_get(["team_id"]).get("team_id")
+            team = self.env["crm.team"].browse(team_id)
+            if not team and self._can_choose_team():
+                team = self.env["crm.team"]._get_default_team_id(user_id=vals.get("user_id") or self.env.uid)
+            vals.update(self._team_values(team))
+        return super().create(vals_list)
 
     def write(self, vals):
-        result = super().write(vals)
-        if (
-            not self.env.context.get("skip_sale_team_warehouse")
-            and "warehouse_id" not in vals
-            and ("team_id" in vals or "user_id" in vals)
-        ):
-            self.with_context(skip_sale_team_warehouse=True)._apply_sales_team_warehouse()
-        if "analytic_account_id" in vals:
-            self._apply_header_analytic_distribution()
-        return result
+        keys = {"team_id", "warehouse_id", "analytic_account_id"}
+        if not keys.intersection(vals) and (vals.get("state") == "cancel" or
+                                            all(o.state not in ("draft", "sent") for o in self)):
+            return super().write(vals)
+        if keys.intersection(vals) and any(o.state != "draft" for o in self):
+            raise ValidationError(_("Sales Team settings can only change in Draft."))
+        for order in self:
+            if order.state not in ("draft", "sent"):
+                super(SaleOrder, order).write(vals)
+                continue
+            team = self.env["crm.team"].browse(vals["team_id"]) if "team_id" in vals else order.team_id
+            defaults = order._team_values(team)
+            changes = {k: v for k, v in defaults.items() if order[k].id != v}
+            if any(k in vals and vals[k] != defaults[k] for k in keys):
+                raise ValidationError(_("Warehouse and Analytic Account must match the Sales Team."))
+            super(SaleOrder, order).write({**vals, **changes})
+            if "analytic_account_id" in changes:
+                order._apply_header_analytic_distribution()
+        return True
 
 
 
@@ -301,17 +380,20 @@ class SaleOrderLine(models.Model):
         ):
             raise AccessError(_("You are not allowed to change the line pricelist."))
 
-    @api.onchange("product_id", "product_template_id")
-    def _onchange_product_apply_order_analytic_account(self):
-        for line in self:
-            if line.order_id.analytic_account_id and not line.display_type:
-                line.analytic_distribution = line.order_id._get_header_analytic_distribution()
+    @api.depends("product_id", "order_id.analytic_account_id", "display_type")
+    def _compute_analytic_distribution(self):
+        managed = self.filtered(lambda line: not line.display_type and
+                                line.order_id.state in ("draft", "sent") and
+                                line.order_id.analytic_account_id)
+        super(SaleOrderLine, self - managed)._compute_analytic_distribution()
+        for line in managed:
+            line.analytic_distribution = line.order_id._get_header_analytic_distribution()
 
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
             self._check_pricelist_type_access(vals)
-            if vals.get("analytic_distribution") or not vals.get("order_id"):
+            if vals.get("display_type") or not vals.get("order_id"):
                 continue
             order = self.env["sale.order"].browse(vals["order_id"])
             if order.analytic_account_id:
@@ -326,6 +408,10 @@ class SaleOrderLine(models.Model):
 
     def write(self, vals):
         self._check_pricelist_type_access(vals)
+        if "analytic_distribution" in vals:
+            for line in self.filtered(lambda l: not l.display_type and l.state in ("draft", "sent")):
+                if vals["analytic_distribution"] != line.order_id._get_header_analytic_distribution():
+                    raise ValidationError(_("Analytic Distribution must match the Sales Team."))
         result = super().write(vals)
         if "pricelist_type_id" in vals and "price_unit" not in vals:
             for line in self.filtered(lambda line: line.product_id and not line.display_type and not line.qty_invoiced):

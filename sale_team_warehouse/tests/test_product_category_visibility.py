@@ -53,7 +53,38 @@ class TestProductCategoryVisibility(TransactionCase):
         ]))
 
         partner = self.env["res.partner"].create({"name": "Visibility Test Customer"})
+        plan = self.env["account.analytic.plan"].create({"name": "Branches"})
+        account = self.env["account.analytic.account"].create({"name": "Pale", "plan_id": plan.id})
+        team = self.env["crm.team"].create({
+            "name": "Pale", "member_ids": [Command.link(pale_user.id)],
+            "warehouse_id": self.env["stock.warehouse"].search(
+                [("company_id", "=", self.env.company.id)], limit=1).id,
+        })
+        sales = self.env["sale.order"].with_user(pale_user)
+        with self.assertRaises(ValidationError):
+            sales.create({"partner_id": partner.id})
+        team.analytic_account_id = account
+        defaults = sales.default_get(["team_id", "warehouse_id", "analytic_account_id"])
+        self.assertEqual(defaults["team_id"], team.id)
+        self.assertEqual(defaults["analytic_account_id"], account.id)
+        self.assertEqual(defaults["warehouse_id"], team.warehouse_id.id)
+        restricted, allowed = variant_model.create([
+            {"name": "Restricted Part", "categ_id": child.id, "is_storable": True},
+            {"name": "Visible Part", "is_storable": True},
+        ])
+        for part in (restricted, allowed):
+            self.env["stock.quant"]._update_available_quantity(
+                part, team.warehouse_id.lot_stock_id, 1,
+            )
+        draft = sales.new({"team_id": team.id, "warehouse_id": team.warehouse_id.id})
+        self.assertIn(restricted.id, draft.sudo().available_sale_product_ids.ids)
+        self.assertNotIn(restricted.id, draft.available_sale_product_ids.ids)
+        self.assertNotIn(restricted.product_tmpl_id.id, draft.available_sale_template_ids.ids)
+        self.assertIn(allowed.id, draft.available_sale_product_ids.ids)
+        self.assertIn(allowed.product_tmpl_id.id, draft.available_sale_template_ids.ids)
+
         order = self.env["sale.order"].create({
+            "team_id": team.id,
             "partner_id": partner.id,
             "order_line": [Command.create({
                 "product_id": hidden_product.product_variant_id.id,
@@ -62,3 +93,4 @@ class TestProductCategoryVisibility(TransactionCase):
         })
         with self.assertRaises(ValidationError):
             order.with_user(pale_user)._check_warehouse_sale_stock()
+        self.assertEqual(order.order_line.analytic_distribution, {str(account.id): 100.0})

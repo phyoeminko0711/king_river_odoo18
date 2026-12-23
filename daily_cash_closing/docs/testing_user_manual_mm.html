@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="my">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>နေ့စဉ် ငွေအဝင်အထွက် ပိတ်စာရင်း - UI စမ်းသပ်လမ်းညွှန်</title>
+  <style>
+    :root { color-scheme: light; --ink:#17252d; --muted:#53636b; --line:#d8e0e3; --accent:#176b61; --soft:#edf7f5; --warn:#9a5a10; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background:#f5f7f8; color:var(--ink); font-family:"Noto Sans Myanmar", "Pyidaungsu", "Myanmar Text", sans-serif; line-height:1.85; font-size:15px; letter-spacing:0; }
+    header { background:#fff; border-bottom:1px solid var(--line); }
+    .wrap { max-width:980px; margin:auto; padding:24px 28px; }
+    h1 { font-size:27px; line-height:1.5; margin:0 0 8px; }
+    h2 { font-size:20px; line-height:1.5; margin:0 0 14px; }
+    h3 { font-size:16px; margin:0 0 8px; }
+    p { margin:0 0 12px; }
+    .lead { color:var(--muted); max-width:72ch; }
+    main { max-width:980px; margin:auto; padding:22px 28px 56px; }
+    section { padding:25px 0; border-bottom:1px solid var(--line); }
+    .meta { display:flex; gap:12px; flex-wrap:wrap; margin-top:16px; }
+    .tag { background:var(--soft); color:#164f49; padding:5px 9px; border-radius:4px; font-size:13px; }
+    nav { display:flex; gap:18px; flex-wrap:wrap; padding:12px 0; }
+    nav a, a { color:var(--accent); }
+    .steps { padding-left:25px; margin:0; }
+    .steps li { padding:0 0 13px 4px; }
+    .steps li::marker { color:var(--accent); font-weight:700; }
+    .path { display:inline-block; background:#eef1f3; padding:2px 7px; border-radius:3px; font-weight:600; }
+    .note { border-left:4px solid var(--accent); background:var(--soft); padding:13px 16px; margin:16px 0; }
+    .caution { border-left-color:var(--warn); background:#fff7e9; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; min-width:560px; background:#fff; }
+    th, td { padding:10px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    th { background:#e9eff1; font-weight:700; }
+    .amount { text-align:right; white-space:nowrap; }
+    .checks { list-style:none; padding:0; margin:0; }
+    .checks li { padding:7px 0; }
+    .checks label { display:flex; align-items:flex-start; gap:11px; cursor:pointer; }
+    .checks input { width:18px; height:18px; margin-top:6px; accent-color:var(--accent); flex:none; }
+    .small { color:var(--muted); font-size:13px; }
+    footer { max-width:980px; margin:auto; padding:0 28px 34px; color:var(--muted); font-size:13px; }
+    @media (max-width:640px) { .wrap, main { padding-left:17px; padding-right:17px; } h1 { font-size:23px; } }
+    @media print { body { background:#fff; } header, main, footer { max-width:none; } nav { display:none; } section { break-inside:avoid; } .checks input { appearance:none; border:1px solid #333; border-radius:2px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>နေ့စဉ် Cash / Bank ပိတ်စာရင်း</h1>
+      <p class="lead">Odoo 18 Community တွင် Owner Loan မှတ်တမ်းတင်ခြင်း၊ နေ့စဉ်လက်ကျန်တွက်ခြင်းနှင့် လက်တွေ့ရေတွက်ငွေကို နှိုင်းယှဉ်ခြင်းအတွက် UI စမ်းသပ်လမ်းညွှန်</p>
+      <div class="meta"><span class="tag">Module: Daily Cash and Bank Closing</span><span class="tag">စမ်းသပ်ရန်: Test database သာ</span></div>
+    </div>
+  </header>
+  <main>
+    <nav aria-label="မာတိကာ"><a href="#prepare">ကြိုတင်ပြင်ဆင်ရန်</a><a href="#funding">Owner Funding</a><a href="#repayment">ပြန်ဆပ်ငွေ</a><a href="#closing">နေ့ပိတ်စာရင်း</a><a href="#other-tests">ထပ်စမ်းရန်</a><a href="#checklist">စစ်ဆေးရန်စာရင်း</a></nav>
+
+    <section id="prepare">
+      <h2>၁။ ကြိုတင်ပြင်ဆင်ရန်</h2>
+      <ol class="steps">
+        <li>Odoo <strong>test database</strong> သို့ Accounting / Accountant ခွင့်ရှိသော user ဖြင့် ဝင်ပါ။</li>
+        <li>ငွေသွင်း/ထုတ်မည့် <strong>Cash သို့မဟုတ် Bank journal</strong> တစ်ခုရွေးပါ။ Journal တွင် cash/bank account သတ်မှတ်ထားရမည်။ လက်ရှိ module သည် company currency နှင့်တူသော journal ကိုသာ လက်ခံသည်။</li>
+        <li>Owner အတွက် Contact တစ်ခုနှင့် <strong>Due to Owner</strong> အမျိုးအစား liability account တစ်ခုရှိကြောင်း စစ်ပါ။</li>
+        <li>တစ်နေ့တည်းတွင် တူညီသော journal အတွက် Daily Closing record တစ်ခုသာ ဖန်တီးနိုင်သည်။ စမ်းသပ်မည့် date ကို မှတ်ထားပါ။</li>
+      </ol>
+      <div class="note caution">ဤစမ်းသပ်မှုတွင် <strong>Post</strong> နှိပ်ခြင်းက accounting journal entry တကယ်ဖန်တီးသည်။ Production database တွင် နမူနာငွေပမာဏဖြင့် မစမ်းပါနှင့်။</div>
+    </section>
+
+    <section id="funding">
+      <h2>၂။ မနက် Owner ပေးငွေ စမ်းသပ်ရန်</h2>
+      <p><span class="path">Accounting → Daily Cash/Bank → Owner Loans → New</span></p>
+      <ol class="steps">
+        <li>Reference တွင် <strong>TEST-OWNER-FUNDING</strong>၊ Date တွင် စမ်းသပ်မည့်နေ့၊ Direction တွင် <strong>Owner Funding</strong> ရွေးပါ။</li>
+        <li>Owner, Company, Cash/Bank Journal နှင့် Due to Owner Account ကို ဖြည့်ပါ။ Amount တွင် <strong>100,000</strong> ထည့်ပြီး Save၊ ထို့နောက် <strong>Post</strong> နှိပ်ပါ။</li>
+        <li>Status <strong>Posted</strong> ဖြစ်ပြီး Journal Entry link ပေါ်လာရမည်။ Cash/Bank account Debit 100,000၊ Due to Owner liability account Credit 100,000 ဖြစ်ကြောင်း စစ်ပါ။</li>
+      </ol>
+    </section>
+
+    <section id="repayment">
+      <h2>၃။ Owner ကို ပြန်ဆပ်ငွေ စမ်းသပ်ရန်</h2>
+      <p>Owner Loans မှ နောက်ထပ် record တစ်ခုဖန်တီးပြီး <strong>တူညီသော date, journal, owner, liability account</strong> ကိုသုံးပါ။</p>
+      <ol class="steps">
+        <li>Direction တွင် <strong>Repayment to Owner</strong>၊ Amount တွင် <strong>20,000</strong> ထည့်ပြီး Post နှိပ်ပါ။</li>
+        <li>Journal Entry တွင် Due to Owner liability account Debit 20,000၊ Cash/Bank account Credit 20,000 ဖြစ်ကြောင်း စစ်ပါ။</li>
+      </ol>
+    </section>
+
+    <section id="closing">
+      <h2>၄။ ညနေ Daily Closing စမ်းသပ်ရန်</h2>
+      <p><span class="path">Accounting → Daily Cash/Bank → Daily Closings → New</span></p>
+      <ol class="steps">
+        <li>Funding နှင့် Repayment တွင်သုံးခဲ့သော <strong>date, company, journal တူတူ</strong> ရွေးပြီး Save လုပ်ပါ။ Ledger Balance ကို ကြည့်ပါ။</li>
+        <li>အခြား transaction မရှိခဲ့လျှင် Cash In 100,000၊ Owner Funding 100,000၊ Cash Out 20,000၊ Owner Repayment 20,000 ဖြစ်ရမည်။ Funding နှင့် Repayment သည် In/Out ထဲ <strong>ပါပြီးသား</strong> ဖြစ်သည်။</li>
+        <li>Screen ပေါ်ရှိ <strong>Expected Closing</strong> ပမာဏကိုကြည့်ပြီး Actual Cash Count / Bank Balance ထဲ အဲဒီပမာဏအတိုင်း ရိုက်ပါ။ Difference <strong>0</strong> ဖြစ်ရမည်။</li>
+        <li><strong>Close Day</strong> နှိပ်ပါ။ Status Closed ဖြစ်ပြီး Closed By / Closed At ပေါ်ရမည်။ ပိတ်ပြီးသား record ကို ပြန်မပြင်နိုင်ရပါ။</li>
+        <li><strong>Journal Items</strong> နှိပ်လျှင် အဲဒီနေ့ cash/bank account ပေါ်က posted entries တွေကို မြင်ရမည်။ Print menu မှ <strong>Daily Cash/Bank Closing PDF</strong> ထုတ်ကြည့်ပါ။</li>
+      </ol>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ပြသမည့်အချက်</th><th class="amount">နမူနာ</th><th>စစ်ဆေးရန်</th></tr></thead>
+          <tbody>
+            <tr><td>Opening Balance</td><td class="amount">O</td><td>အဲဒီနေ့မတိုင်မီ posted ledger balance</td></tr>
+            <tr><td>Cash/Bank In</td><td class="amount">100,000</td><td>Owner Funding ပါဝင်ပြီးသား</td></tr>
+            <tr><td>Cash/Bank Out</td><td class="amount">20,000</td><td>Owner Repayment ပါဝင်ပြီးသား</td></tr>
+            <tr><th>Expected Closing</th><th class="amount">O + 80,000</th><th>Opening + In − Out</th></tr>
+            <tr><td>Actual Counted</td><td class="amount">O + 80,000</td><td>User က ရိုက်ထည့်မည့်ပမာဏ</td></tr>
+            <tr><th>Difference</th><th class="amount">0</th><th>Actual − Expected</th></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">O သည် test database ၏ အရင်လက်ကျန်ဖြစ်သည်။ အခြား posted transactions ရှိလျှင် In/Out ပမာဏလည်း ထပ်ပါနိုင်သောကြောင့် screen ပေါ်ရှိ Expected Closing ကို အတည်ယူပါ။</p>
+    </section>
+
+    <section id="other-tests">
+      <h2>၅။ ထပ်မံစမ်းသပ်ရန်</h2>
+      <h3>Difference ရှိသည့်နေ့</h3>
+      <p>အခြား date သို့မဟုတ် journal အတွက် Draft Closing အသစ်ဖန်တီးပါ။ Actual Counted ကို Expected Closing ထက် <strong>500 ပို</strong> ရိုက်ပြီး Close Day နှိပ်ပါ။ Explanation အလွတ်ဆိုလျှင် ပိတ်ခွင့်မပေးရပါ။ Explanation ဖြည့်ပြီး ထပ်နှိပ်လျှင် ပိတ်နိုင်ပြီး Difference 500 ကို သိမ်းထားရမည်။ Difference အတွက် adjustment journal entry ကို system က အလိုအလျောက် မဖန်တီးပါ။</p>
+      <h3>ပိတ်ပြီးနောက် backdated entry</h3>
+      <p>Test database တွင်သာ ပိတ်ပြီးသားနေ့ရက်ဖြင့် Owner Funding အသစ် Post လုပ်ပြီး Closed record ကို refresh လုပ်ပါ။ <strong>Expected Closing အဟောင်း</strong> မပြောင်းဘဲ <strong>Later Ledger Change</strong> တွင် နောက်မှဝင်လာသောငွေပမာဏ ပြရမည်။</p>
+      <div class="note caution">Bank ၏ Actual Counted သည် bank app/statement ပေါ်က balance ဖြစ်နိုင်သည်။ Pending transactions များကြောင့် Odoo ledger နှင့် ကွာလျှင် Explanation တွင် မှတ်သားပါ။</div>
+    </section>
+
+    <section id="checklist">
+      <h2>စမ်းသပ်ပြီးကြောင်း အမှန်ခြစ်ရန်</h2>
+      <ul class="checks">
+        <li><label><input type="checkbox">Owner Funding ကို Post လုပ်ပြီး journal entry မှန်သည်။</label></li>
+        <li><label><input type="checkbox">Repayment ကို Post လုပ်ပြီး debit/credit ပြောင်းပြန်မှန်သည်။</label></li>
+        <li><label><input type="checkbox">Daily Closing ၏ In/Out နှင့် Expected Closing မှန်သည်။</label></li>
+        <li><label><input type="checkbox">Actual Counted နှင့် Difference မှန်သည်။</label></li>
+        <li><label><input type="checkbox">Difference ရှိလျှင် Explanation မပါဘဲ Close Day မရပါ။</label></li>
+        <li><label><input type="checkbox">Closed record ကို မပြင်နိုင်၊ PDF ထုတ်နိုင်သည်။</label></li>
+        <li><label><input type="checkbox">Backdated entry အတွက် Later Ledger Change ပြသည်။</label></li>
+      </ul>
+    </section>
+  </main>
+  <footer>Daily Cash and Bank Closing · Odoo 18 Community · မြန်မာ UI စမ်းသပ်လမ်းညွှန်</footer>
+</body>
+</html>
