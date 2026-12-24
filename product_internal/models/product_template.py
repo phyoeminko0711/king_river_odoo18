@@ -45,6 +45,7 @@ class ProductTemplate(models.Model):
                 [
                     [("default_code", operator, name)],
                     [("name", operator, name)],
+                    [("barcode", operator, name)],
                     [("brand_id.name", operator, name)],
                     [("model_engine", operator, name)],
                     [("car_name", operator, name)],
