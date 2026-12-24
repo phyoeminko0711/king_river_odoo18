@@ -41,6 +41,7 @@ class ProductProduct(models.Model):
                 [
                     [("default_code", operator, name)],
                     [("name", operator, name)],
+                    [("barcode", operator, name)],
                     [("brand_id.name", operator, name)],
                     [("product_tmpl_id.model_engine", operator, name)],
                     [("product_tmpl_id.car_name", operator, name)],
